@@ -1,0 +1,9 @@
+build/
+.gradle/
+run/
+libs/
+install/
+desain/
+screenshot/
+CATATAN-Nimbus.md
+*.bak*

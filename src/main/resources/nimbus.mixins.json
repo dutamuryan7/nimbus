@@ -1,0 +1,18 @@
+{
+ "required": true,
+ "package": "com.nimbusmod.client.mixin",
+ "compatibilityLevel": "JAVA_25",
+ "client": [
+  "ClientClockManagerMixin",
+  "ClientLevelAccessor",
+  "CloudRendererMixin",
+  "LevelRainMixin",
+  "LevelRendererCloudsMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 1
+ },
+ "overwrites": {
+  "requireAnnotations": true
+ }
+}
