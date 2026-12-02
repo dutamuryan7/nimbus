@@ -49,6 +49,78 @@ public final class NimbusConfig {
 				new Layer(false, 0.20f, 28, 280f, 45678)};
 	}
 
+	/** Built-in starting point of preset i (0..2); Reset Preset goes back to this. */
+	public static NimbusConfig preset(int i) {
+		NimbusConfig c = new NimbusConfig();
+		Layer[] l = c.layers;
+		switch (i) {
+			case 0 -> { // Nimbus: two thin layers, glowing outline
+				l[0] = new Layer(true, 0.10f, 22, 175f, 3234);
+				l[0].thickness = 10f;
+				l[0].cellSize = 18;
+				l[1] = new Layer(true, 0.20f, 20, 205f, 2835);
+				l[1].followScale = true;
+				c.renderDistance = 57;
+				c.flatShading = true;
+				c.shadeSide = c.shadeBottom = 1f;
+				c.alpha = 0.26f;
+				c.verticalShade = 0.26f;
+				c.rimLight = 1f;
+				c.skyBlend = 1f;
+				c.outlineEnabled = true;
+				c.outlineStrength = 0.44f;
+				c.outlineWidth = 0.98f;
+				c.outlineGlow = true;
+				c.outlineHideInside = false;
+				c.speed = 1.06f;
+				c.windDirectionDegrees = 49;
+				c.layerSpeedSpread = 1.49f;
+				c.cloudChange = 1.9f;
+				c.rainDensityBoost = 0.52f;
+			}
+			case 1 -> { // Thin: flat sheets, big glowing outline
+				l[0] = new Layer(true, 0.12f, 31, 192.33f, 0);
+				l[0].followThickness = l[0].followCellSize = false;
+				l[0].thickness = 0.1f;
+				l[0].cellSize = 50;
+				l[0].opacity = 0.37f;
+				l[1] = new Layer(true, 0.06f, 26, 196.3f, 4119);
+				l[1].thickness = 17.1f;
+				l[1].cellSize = 47;
+				l[1].opacity = 0.23f;
+				c.renderDistance = 22;
+				c.shadeSide = c.shadeBottom = 1f;
+				c.alpha = 1f;
+				c.outlineEnabled = true;
+				c.outlineWidth = 3f;
+				c.outlineGlow = true;
+				c.outlineHideInside = false;
+				c.speed = 1.54f;
+				c.windDirectionDegrees = 45;
+				c.layerSpeedSpread = 3f;
+				c.rainDensityBoost = 0.75f;
+				c.nightBrightness = 0.23f;
+				c.rainDesaturation = 1f;
+			}
+			default -> { // Simple: close to vanilla, two layers, gradient
+				l[0] = new Layer(true, 0.25f, 16, 192.33f, 12345);
+				l[0].thickness = 6.2f;
+				l[1] = new Layer(true, 0.30f, 20, 220f, 23456);
+				c.renderDistance = 46;
+				c.shadeSide = c.shadeBottom = 1f;
+				c.alpha = 1f;
+				c.verticalShade = 0.23f;
+				c.sunsetTint = 1f;
+				c.rimLight = 0f;
+				c.skyBlend = 0.25f;
+				c.speed = 2f;
+				c.layerSpeedSpread = 0.56f;
+				c.nightBrightness = 1f;
+			}
+		}
+		return c;
+	}
+
 	/** How far clouds draw, in cells (all layers). */
 	public int renderDistance = 32;
 

@@ -24,7 +24,12 @@ import org.jspecify.annotations.Nullable;
  * Reset Page / Reset Preset ask for a second click. Every change applies right away (the world keeps running).
  */
 public class NimbusConfigScreen extends Screen {
-	private static final NimbusConfig DEFAULTS = new NimbusConfig();
+	private static final NimbusConfig[] DEFAULTS = {NimbusConfig.preset(0), NimbusConfig.preset(1), NimbusConfig.preset(2)};
+
+	/** Defaults of the active preset (the row reset buttons go back to these). */
+	private static NimbusConfig d() {
+		return DEFAULTS[NimbusConfigFile.activeIndex()];
+	}
 	private static final String[] CATEGORIES = {"Clouds", "Look", "Outline", "Motion", "System"};
 	private static final String[] CATEGORY_HELP = {
 			"Shape and size of each cloud layer. Pick a layer with the tabs at the top.",
@@ -179,9 +184,9 @@ public class NimbusConfigScreen extends Screen {
 
 	/** Reset Page: only this category; in Clouds only the selected layer. */
 	private static void resetPage(NimbusConfig c) {
-		NimbusConfig d = DEFAULTS;
+		NimbusConfig d = d();
 		switch (category) {
-			case 0 -> c.layers[selectedLayer] = NimbusConfig.defaultLayers()[selectedLayer];
+			case 0 -> c.layers[selectedLayer] = NimbusConfig.preset(NimbusConfigFile.activeIndex()).layers[selectedLayer];
 			case 1 -> {
 				c.tintColor = d.tintColor;
 				c.alpha = d.alpha;
@@ -228,7 +233,7 @@ public class NimbusConfigScreen extends Screen {
 	/** Clouds: shape and size of the selected layer. */
 	private void cloudsPage(NimbusConfig c) {
 		NimbusConfig.Layer layer = c.layers[selectedLayer];
-		NimbusConfig.Layer def = NimbusConfig.defaultLayers()[selectedLayer];
+		NimbusConfig.Layer def = d().layers[selectedLayer];
 		boolean others = selectedLayer > 0;
 		if (others) {
 			toggle("Enabled", layer.enabled, def.enabled, v -> {
@@ -267,82 +272,82 @@ public class NimbusConfigScreen extends Screen {
 	}
 
 	private void lookPage(NimbusConfig c) {
-		colour("Cloud Color", c.tintColor, DEFAULTS.tintColor, hex -> c.tintColor = hex, () -> c.tintColor, "The color the clouds are tinted with.");
-		slider("Opacity", 0.1, 1, c.alpha, DEFAULTS.alpha, 2, v -> c.alpha = (float) v, "1 is fully solid. Vanilla is 0.8.");
-		slider("Follow Sky", 0, 1, c.skyTintStrength, DEFAULTS.skyTintStrength, 2, v -> c.skyTintStrength = (float) v,
+		colour("Cloud Color", c.tintColor, d().tintColor, hex -> c.tintColor = hex, () -> c.tintColor, "The color the clouds are tinted with.");
+		slider("Opacity", 0.1, 1, c.alpha, d().alpha, 2, v -> c.alpha = (float) v, "1 is fully solid. Vanilla is 0.8.");
+		slider("Follow Sky", 0, 1, c.skyTintStrength, d().skyTintStrength, 2, v -> c.skyTintStrength = (float) v,
 				"At 1 the clouds darken and change color with the sky, like vanilla. At 0 they keep their own color.");
-		slider("Night Brightness", 0, 1, c.nightBrightness, DEFAULTS.nightBrightness, 2, v -> c.nightBrightness = (float) v,
+		slider("Night Brightness", 0, 1, c.nightBrightness, d().nightBrightness, 2, v -> c.nightBrightness = (float) v,
 				"Makes clouds brighter at night.");
-		slider("Sunset Color", 0, 1, c.sunsetTint, DEFAULTS.sunsetTint, 2, v -> c.sunsetTint = (float) v,
+		slider("Sunset Color", 0, 1, c.sunsetTint, d().sunsetTint, 2, v -> c.sunsetTint = (float) v,
 				"Clouds turn orange and red at sunrise and sunset. 0 is off.");
 		list.addLabel("Shading");
-		toggle("Flat Shading", c.flatShading, DEFAULTS.flatShading, v -> {
+		toggle("Flat Shading", c.flatShading, d().flatShading, v -> {
 			c.flatShading = v;
 			rebuildWidgets();
 		}, "Every side of the clouds gets the same brightness. Turn it off to set Top, Sides and Bottom yourself.");
-		slider("Sunlight", 0, 1, c.sunLight, DEFAULTS.sunLight, 2, v -> c.sunLight = (float) v,
+		slider("Sunlight", 0, 1, c.sunLight, d().sunLight, 2, v -> c.sunLight = (float) v,
 				"The side facing the sun (or the moon at night) gets brighter and the other side darker. It follows the time of day. 0 is off.");
-		slider("Sun Glow", 0, 1, c.rimLight, DEFAULTS.rimLight, 2, v -> c.rimLight = (float) v,
+		slider("Sun Glow", 0, 1, c.rimLight, d().rimLight, 2, v -> c.rimLight = (float) v,
 				"Clouds in front of the sun or moon light up. The part right in front is brightest and the glow fades out from there. "
 				+ "Only in Nimbus Style. 0 is off.");
 		if (!c.flatShading) {
-			slider("Top", 0, 1, c.shadeTop, DEFAULTS.shadeTop, 2, v -> c.shadeTop = (float) v, "Brightness of the top of the clouds.");
-			slider("Sides", 0, 1, c.shadeSide, DEFAULTS.shadeSide, 2, v -> c.shadeSide = (float) v, "Brightness of the four sides.");
-			slider("Bottom", 0, 1, c.shadeBottom, DEFAULTS.shadeBottom, 2, v -> c.shadeBottom = (float) v, "Brightness of the bottom of the clouds.");
+			slider("Top", 0, 1, c.shadeTop, d().shadeTop, 2, v -> c.shadeTop = (float) v, "Brightness of the top of the clouds.");
+			slider("Sides", 0, 1, c.shadeSide, d().shadeSide, 2, v -> c.shadeSide = (float) v, "Brightness of the four sides.");
+			slider("Bottom", 0, 1, c.shadeBottom, d().shadeBottom, 2, v -> c.shadeBottom = (float) v, "Brightness of the bottom of the clouds.");
 		}
-		slider("Gradient", 0, 1, c.verticalShade, DEFAULTS.verticalShade, 2, v -> c.verticalShade = (float) v,
+		slider("Gradient", 0, 1, c.verticalShade, d().verticalShade, 2, v -> c.verticalShade = (float) v,
 				"Darkens the cloud base and gets lighter toward the top, as if lit from above. 0 is flat.");
-		slider("Sky Blend", 0, 1, c.skyBlend, DEFAULTS.skyBlend, 2, v -> c.skyBlend = (float) v,
+		slider("Sky Blend", 0, 1, c.skyBlend, d().skyBlend, 2, v -> c.skyBlend = (float) v,
 				"The cloud base fades into the sky color. Only in Nimbus Style. 0 is off.");
 	}
 
 	private void outlinePage(NimbusConfig c) {
-		toggle("Outline", c.outlineEnabled, DEFAULTS.outlineEnabled, v -> {
+		toggle("Outline", c.outlineEnabled, d().outlineEnabled, v -> {
 			c.outlineEnabled = v;
 			rebuildWidgets();
 		}, "Draws a line around the edges of the clouds. Needs Fancy clouds.");
 		if (!c.outlineEnabled) return;
-		colour("Color", c.outlineColor, DEFAULTS.outlineColor, hex -> c.outlineColor = hex, () -> c.outlineColor, "Color of the outline.");
-		slider("Width", 0.1, 3, c.outlineWidth, DEFAULTS.outlineWidth, 2, v -> c.outlineWidth = (float) v, "Outline width, in blocks.");
-		toggle("Glow", c.outlineGlow, DEFAULTS.outlineGlow, v -> {
+		colour("Color", c.outlineColor, d().outlineColor, hex -> c.outlineColor = hex, () -> c.outlineColor, "Color of the outline.");
+		slider("Width", 0.1, 3, c.outlineWidth, d().outlineWidth, 2, v -> c.outlineWidth = (float) v, "Outline width, in blocks.");
+		toggle("Glow", c.outlineGlow, d().outlineGlow, v -> {
 			c.outlineGlow = v;
 			if (!v) c.outlineStrength = Math.min(1f, c.outlineStrength);
 			rebuildWidgets();
 		}, "Adds the outline on top of the sky, so it can be brighter than the clouds. Dark colors don't show in this mode.");
 		int maxStrength = c.outlineGlow ? 3 : 1;
-		slider("Strength", 0, maxStrength, Math.min(maxStrength, c.outlineStrength), DEFAULTS.outlineStrength, 2, v -> c.outlineStrength = (float) v,
+		slider("Strength", 0, maxStrength, Math.min(maxStrength, c.outlineStrength), d().outlineStrength, 2, v -> c.outlineStrength = (float) v,
 				c.outlineGlow ? "How much glow is added. 0 hides it, above 1 gets brighter."
 						: "1 is the full outline color. Lower values fade it into the cloud color.");
-		toggle("Darken at Night", c.outlineFollowSky, DEFAULTS.outlineFollowSky, v -> c.outlineFollowSky = v,
+		toggle("Darken at Night", c.outlineFollowSky, d().outlineFollowSky, v -> c.outlineFollowSky = v,
 				"The outline gets darker at night and in rain, like the clouds.");
-		toggle("Hide Inside Clouds", c.outlineHideInside, DEFAULTS.outlineHideInside, v -> c.outlineHideInside = v,
+		toggle("Hide Inside Clouds", c.outlineHideInside, d().outlineHideInside, v -> c.outlineHideInside = v,
 				"Hides the outline while you're inside a cloud. When off, the screen fills with the outline color as you touch a cloud.");
 	}
 
 	private void motionPage(NimbusConfig c) {
-		slider("Speed", 0, 5, c.speed, DEFAULTS.speed, 2, v -> c.speed = (float) v, "How fast the clouds move. Vanilla clouds are about 0.4.");
-		slider("Wind Direction", 0, 359, c.windDirectionDegrees, DEFAULTS.windDirectionDegrees, 0, v -> c.windDirectionDegrees = (int) v,
+		slider("Speed", 0, 5, c.speed, d().speed, 2, v -> c.speed = (float) v, "How fast the clouds move. Vanilla clouds are about 0.4.");
+		slider("Wind Direction", 0, 359, c.windDirectionDegrees, d().windDirectionDegrees, 0, v -> c.windDirectionDegrees = (int) v,
 				"The direction clouds move in, in degrees.");
-		slider("Cloud Change", 0, 20, c.cloudChange, DEFAULTS.cloudChange, 1, v -> c.cloudChange = (float) v,
+		slider("Cloud Change", 0, 20, c.cloudChange, d().cloudChange, 1, v -> c.cloudChange = (float) v,
 				"Clouds slowly change shape on their own: some grow, some shrink and new ones form in empty sky. "
 				+ "The amount of cloud always stays at Coverage. At 1 the whole sky changes about once a Minecraft day (20 minutes), "
 				+ "at 20 about once a minute. Preview's Speed speeds it up too. 0 is off.");
 		// Per-layer differences only matter with more than one layer on.
 		if (c.layers[1].enabled || c.layers[2].enabled || c.layers[3].enabled) {
-			slider("Speed Spread", 0, 3, c.layerSpeedSpread, DEFAULTS.layerSpeedSpread, 2, v -> c.layerSpeedSpread = (float) v,
+			slider("Speed Spread", 0, 3, c.layerSpeedSpread, d().layerSpeedSpread, 2, v -> c.layerSpeedSpread = (float) v,
 					"Higher layers move faster. Layer n moves (1 + n × value) times as fast. 0 keeps them all the same.");
-			slider("Direction Spread", -90, 90, c.layerDirectionSpread, DEFAULTS.layerDirectionSpread, 0, v -> c.layerDirectionSpread = (float) v,
+			slider("Direction Spread", -90, 90, c.layerDirectionSpread, d().layerDirectionSpread, 0, v -> c.layerDirectionSpread = (float) v,
 					"Each layer turns this many degrees away from the layer below it.");
 		}
 		list.addLabel("When It Rains");
-		slider("More Clouds", 0, 1, c.rainDensityBoost, DEFAULTS.rainDensityBoost, 2, v -> c.rainDensityBoost = (float) v,
+		slider("More Clouds", 0, 1, c.rainDensityBoost, d().rainDensityBoost, 2, v -> c.rainDensityBoost = (float) v,
 				"Every layer gets more coverage in rain, so the clouds grow and merge.");
-		slider("Gray Out", 0, 1, c.rainDesaturation, DEFAULTS.rainDesaturation, 2, v -> c.rainDesaturation = (float) v,
+		slider("Gray Out", 0, 1, c.rainDesaturation, d().rainDesaturation, 2, v -> c.rainDesaturation = (float) v,
 				"Cloud color fades to gray in rain.");
 	}
 
 	private void systemPage(NimbusConfig c) {
-		slider("Render Distance", 8, 96, c.renderDistance, DEFAULTS.renderDistance, 0, v -> c.renderDistance = (int) v,
+		slider("Render Distance", 8, 96, c.renderDistance, d().renderDistance, 0, v -> c.renderDistance = (int) v,
 				"How far away clouds are drawn, in cells. Higher values cost more performance.");
 		NimbusConfig.ShaderMode[] modes = NimbusConfig.ShaderMode.values();
 		FlatButton mode = FlatButton.of(modeName(c.shaderMode), b -> {
@@ -353,8 +358,8 @@ public class NimbusConfigScreen extends Screen {
 		option("With Shaders", "What Nimbus does while a shader pack is on. Nimbus Style keeps the Nimbus colors, gradient and outline, "
 				+ "but the shader's lighting and fog don't reach the clouds. Shader Colors keeps the Nimbus shape and takes the colors "
 				+ "from the shader pack, without the outline. Vanilla Clouds turns Nimbus off.",
-				null, mode, () -> c.shaderMode != DEFAULTS.shaderMode, () -> c.shaderMode = DEFAULTS.shaderMode);
-		toggle("Vanilla Clouds", c.useVanillaClouds, DEFAULTS.useVanillaClouds, v -> c.useVanillaClouds = v,
+				null, mode, () -> c.shaderMode != d().shaderMode, () -> c.shaderMode = d().shaderMode);
+		toggle("Vanilla Clouds", c.useVanillaClouds, d().useVanillaClouds, v -> c.useVanillaClouds = v,
 				"Turns Nimbus off and shows the normal Minecraft clouds. Your Nimbus settings are kept.");
 	}
 

@@ -57,7 +57,7 @@ public final class NimbusConfigFile {
 
 	public static void resetActive() {
 		NimbusConfigFile file = get();
-		NimbusConfig fresh = new NimbusConfig();
+		NimbusConfig fresh = NimbusConfig.preset(file.activePreset);
 		fresh.sanitize();
 		file.presets[file.activePreset] = fresh;
 		save();
@@ -129,7 +129,7 @@ public final class NimbusConfigFile {
 		this.version = 2;
 		NimbusConfig[] fixed = new NimbusConfig[PRESET_COUNT];
 		for (int i = 0; i < PRESET_COUNT; i++) {
-			fixed[i] = this.presets != null && i < this.presets.length && this.presets[i] != null ? this.presets[i] : new NimbusConfig();
+			fixed[i] = this.presets != null && i < this.presets.length && this.presets[i] != null ? this.presets[i] : NimbusConfig.preset(i);
 			fixed[i].sanitize();
 		}
 		this.presets = fixed;
