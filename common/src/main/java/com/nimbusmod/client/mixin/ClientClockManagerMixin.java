@@ -19,7 +19,8 @@ public class ClientClockManagerMixin {
 		}
 	}
 
-	@Inject(method = "getPartialTick", at = @At("HEAD"), cancellable = true)
+	// getPartialTick is NeoForge-only (vanilla clocks have no partial tick): optional so Fabric skips it.
+	@Inject(method = "getPartialTick", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nimbus$previewPartial(Holder<WorldClock> definition, CallbackInfoReturnable<Float> cir) {
 		if (NimbusPreview.active) {
 			cir.setReturnValue(0f);
