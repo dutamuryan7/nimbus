@@ -14,7 +14,7 @@ import net.minecraft.network.chat.Component;
 /** Preview: the menu hides, leaving one bar (time, rain, speed). Drag to look around, Esc goes back. */
 class NimbusPreviewScreen extends Screen {
 	private static final int[] SPEEDS = {1, 4, 16};
-	private static final int BAR_W = 300;
+	private static final int BAR_W = 308;
 	private static final int BAR_H = 28;
 
 	private final Screen parent;
@@ -67,7 +67,7 @@ class NimbusPreviewScreen extends Screen {
 			((FlatButton) b).style(NimbusPreview.rain ? FlatButton.Style.SELECTED : FlatButton.Style.PLAIN);
 		}).style(NimbusPreview.rain ? FlatButton.Style.SELECTED : FlatButton.Style.PLAIN));
 
-		addRenderableWidget(new FlatButton(barX + 264, y - 1, 30, 18, Component.literal(NimbusPreview.speed + "x"), b -> {
+		addRenderableWidget(new FlatButton(barX + 270, y - 1, 30, 18, Component.literal(NimbusPreview.speed + "x"), b -> {
 			int next = SPEEDS[0];
 			for (int i = 0; i < SPEEDS.length; i++) {
 				if (SPEEDS[i] == NimbusPreview.speed) next = SPEEDS[(i + 1) % SPEEDS.length];
