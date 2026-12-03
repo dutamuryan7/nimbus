@@ -54,7 +54,7 @@ public final class NimbusConfig {
 		NimbusConfig c = new NimbusConfig();
 		Layer[] l = c.layers;
 		switch (i) {
-			case 0 -> { // Nimbus: two thin layers, glowing outline
+			case 0 -> { // Nimbus: two thin layers, soft outline
 				l[0] = new Layer(true, 0.10f, 22, 175f, 3234);
 				l[0].thickness = 10f;
 				l[0].cellSize = 18;
@@ -63,20 +63,20 @@ public final class NimbusConfig {
 				c.renderDistance = 57;
 				c.flatShading = true;
 				c.shadeSide = c.shadeBottom = 1f;
-				c.alpha = 0.26f;
+				c.alpha = 0.35f;
 				c.verticalShade = 0.26f;
 				c.rimLight = 1f;
-				c.skyBlend = 1f;
+				c.skyBlend = 0.5f;
 				c.outlineEnabled = true;
 				c.outlineStrength = 0.44f;
 				c.outlineWidth = 0.98f;
-				c.outlineGlow = true;
 				c.outlineHideInside = false;
 				c.speed = 1.06f;
 				c.windDirectionDegrees = 49;
 				c.layerSpeedSpread = 1.49f;
 				c.cloudChange = 1.9f;
 				c.rainDensityBoost = 0.52f;
+				c.nightBrightness = 0.11f;
 			}
 			case 1 -> { // Thin: flat sheets, big glowing outline
 				l[0] = new Layer(true, 0.12f, 31, 192.33f, 0);
@@ -110,12 +110,10 @@ public final class NimbusConfig {
 				c.shadeSide = c.shadeBottom = 1f;
 				c.alpha = 1f;
 				c.verticalShade = 0.23f;
-				c.sunsetTint = 1f;
 				c.rimLight = 0f;
 				c.skyBlend = 0.25f;
 				c.speed = 2f;
 				c.layerSpeedSpread = 0.56f;
-				c.nightBrightness = 1f;
 			}
 		}
 		return c;
