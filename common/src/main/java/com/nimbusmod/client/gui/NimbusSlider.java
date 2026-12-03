@@ -67,7 +67,7 @@ class NimbusSlider extends AbstractSliderButton {
 	@Override
 	public void onClick(MouseButtonEvent event, boolean doubleClick) {
 		super.onClick(event, doubleClick);
-		if (this.dragging) dragged = this;
+		if (this.active) dragged = this;
 	}
 
 	@Override
@@ -82,7 +82,7 @@ class NimbusSlider extends AbstractSliderButton {
 		if (NimbusTheme.hidden()) return;
 		var font = Minecraft.getInstance().font;
 		int x0 = this.getX(), y0 = this.getY(), x1 = x0 + this.width, cy = y0 + this.height / 2;
-		boolean hover = this.active && (this.isHovered() || this.dragging);
+		boolean hover = this.active && (this.isHovered() || dragged == this);
 		String number = this.format(this.current());
 		int textX = x0;
 		if (!this.label.isEmpty()) {

@@ -1,0 +1,12 @@
+{
+ "required": true,
+ "package": "com.nimbusmod.fabric.mixin",
+ "compatibilityLevel": "JAVA_25",
+ "client": [
+  "FogRendererMixin",
+  "GameRendererMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 1
+ }
+}

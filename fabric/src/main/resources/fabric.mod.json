@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "nimbus",
+  "version": "${version}",
+  "name": "Nimbus",
+  "description": "Just another cloud mod: layered, outlined and drifting clouds.",
+  "authors": ["dudeta"],
+  "contact": {
+    "sources": "https://github.com/dutamuryan7/nimbus"
+  },
+  "license": "All Rights Reserved",
+  "icon": "assets/nimbus/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.nimbusmod.fabric.NimbusFabric"],
+    "modmenu": ["com.nimbusmod.fabric.NimbusModMenu"]
+  },
+  "mixins": ["nimbus.mixins.json", "nimbus.fabric.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~26.2",
+    "java": ">=25"
+  },
+  "suggests": {
+    "modmenu": "*"
+  }
+}
