@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
@@ -58,11 +59,21 @@ class FlatButton extends Button {
 	}
 
 	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (!active && visible && event.button() == 0 && isHovered()) {
+			NimbusSounds.refuse();
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
 	protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
 		if (NimbusTheme.hidden()) return;
 		Minecraft mc = Minecraft.getInstance();
 		int x0 = getX(), y0 = getY(), x1 = x0 + width, y1 = y0 + height;
 		boolean hover = isHovered() && active;
+		if (hover) NimbusSounds.hover(x0, y0);
 		boolean pressed = hover && mc.mouseHandler.isLeftPressed();
 		int text;
 		switch (style) {

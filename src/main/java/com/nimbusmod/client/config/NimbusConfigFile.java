@@ -30,6 +30,8 @@ public final class NimbusConfigFile {
 	public NimbusConfig[] presets;
 	/** Dark menu (all presets). */
 	public boolean darkGui = false;
+	/** Soft tick when the mouse moves onto a menu button (all presets). */
+	public boolean hoverSounds = true;
 	/** File format version; null = old file with the old speed unit. */
 	public Integer version;
 

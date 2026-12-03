@@ -57,6 +57,10 @@ class NimbusSlider extends AbstractSliderButton {
 			this.onRightClick.run();
 			return true;
 		}
+		if (!this.active && this.visible && event.button() == 0 && this.isHovered()) { // locked (follows Layer 1)
+			NimbusSounds.refuse();
+			return true;
+		}
 		return super.mouseClicked(event, doubleClick);
 	}
 
