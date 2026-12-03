@@ -360,7 +360,8 @@ public class NimbusConfigScreen extends Screen {
 				+ "from the shader pack, without the outline. Vanilla Clouds turns Nimbus off.",
 				null, mode, () -> c.shaderMode != d().shaderMode, () -> c.shaderMode = d().shaderMode);
 		toggle("Vanilla Clouds", c.useVanillaClouds, d().useVanillaClouds, v -> c.useVanillaClouds = v,
-				"Turns Nimbus off and shows the normal Minecraft clouds. Your Nimbus settings are kept.");
+				"Turns Nimbus off and shows the normal Minecraft clouds. Your Nimbus settings are kept. "
+				+ "While Nimbus is on, Distant Horizons clouds are hidden so the sky doesn't get two sets of clouds.");
 		toggle("Hover Sounds", NimbusConfigFile.get().hoverSounds, true, v -> NimbusConfigFile.get().hoverSounds = v,
 				"A soft tick when the mouse moves onto a button in this menu. Clicks always make a sound. For every preset.");
 	}

@@ -1,5 +1,6 @@
 package com.nimbusmod.client;
 
+import com.nimbusmod.client.compat.NimbusDhClouds;
 import com.nimbusmod.client.compat.NimbusIrisCompat;
 import com.nimbusmod.client.config.NimbusConfigFile;
 import com.nimbusmod.client.gui.NimbusConfigScreen;
@@ -31,6 +32,7 @@ public final class NimbusClient {
 
 	public static void onClientTick() {
 		final Minecraft client = Minecraft.getInstance();
+		NimbusDhClouds.update();
 		// Always drain the queue, or an old press opens the menu later.
 		boolean pressed = false;
 		while (NimbusKeybinds.openConfig().consumeClick()) {
