@@ -1,69 +1,72 @@
 package com.nimbusmod.client;
 
+import com.nimbusmod.client.compat.NimbusIrisCompat;
 import com.nimbusmod.client.config.NimbusConfigFile;
 import com.nimbusmod.client.gui.NimbusConfigScreen;
 import com.nimbusmod.client.render.NimbusClouds;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import com.nimbusmod.client.compat.NimbusIrisCompat;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
-import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@Mod(value = NimbusClient.MOD_ID, dist = Dist.CLIENT)
-public class NimbusClient {
+/** Loader-neutral hooks. Each loader entry point (see the neoforge package) calls these from its own events. */
+public final class NimbusClient {
 	public static final String MOD_ID = "nimbus";
 	/** How far you can see deep inside a cloud, in blocks (FOG_VIEW in cloud.vsh). */
 	private static final float FOG_VIEW = 3f;
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
-	public NimbusClient(final IEventBus modBus, final ModContainer container) {
+	private NimbusClient() {
+	}
+
+	/** Call once NimbusPlatform is filled. */
+	public static void init() {
 		NimbusConfigFile.get();
-		NimbusKeybinds.register(modBus);
-		// Shaderpack overlay: drawn after the level and Iris' final pass.
-		NeoForge.EVENT_BUS.addListener(RenderLevelStageEvent.AfterLevel.class, event -> NimbusClouds.renderOverlay());
-		// Inside a cloud the vanilla fog closes in and takes the cloud's colour.
-		NeoForge.EVENT_BUS.addListener(ViewportEvent.RenderFog.class, event -> {
-			float a = NimbusClouds.inCloudFog();
-			if (a > 0f) {
-				var fog = event.getFogData();
-				fog.environmentalStart = Mth.lerp(a, fog.environmentalStart, 0f);
-				fog.environmentalEnd = Mth.lerp(a, fog.environmentalEnd, FOG_VIEW);
-				fog.skyEnd = Mth.lerp(a, fog.skyEnd, FOG_VIEW);
-			}
-		});
-		NeoForge.EVENT_BUS.addListener(ViewportEvent.ComputeFogColor.class, event -> {
-			float a = NimbusClouds.inCloudFog();
-			if (a > 0f) {
-				float[] c = NimbusClouds.inCloudFogColor();
-				event.setRed(Mth.lerp(a, event.getRed(), c[0]));
-				event.setGreen(Mth.lerp(a, event.getGreen(), c[1]));
-				event.setBlue(Mth.lerp(a, event.getBlue(), c[2]));
-			}
-		});
-		// Screen tint: also shown with F1, and the one effect that always survives a shaderpack.
-		modBus.addListener(RegisterGuiLayersEvent.class, event -> event.registerBelowAll(
-				Identifier.fromNamespaceAndPath(MOD_ID, "in_cloud"), (graphics, delta) -> {
-					float a = NimbusClouds.inCloudFog();
-					if (a > 0f) {
-						float[] c = NimbusClouds.inCloudFogColor();
-						float opacity = a * (NimbusIrisCompat.isShaderPackInUse() ? 0.85f : 0.35f);
-						graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(),
-								ARGB.colorFromFloat(opacity, c[0], c[1], c[2]));
-					}
-				}));
-		// "Config" button in the NeoForge mod list.
-		container.registerExtensionPoint(IConfigScreenFactory.class,
-				(mod, parent) -> new NimbusConfigScreen(parent));
+		NimbusKeybinds.create();
 		LOGGER.info("Nimbus loaded");
+	}
+
+	public static void onClientTick() {
+		final Minecraft client = Minecraft.getInstance();
+		// Always drain the queue, or an old press opens the menu later.
+		boolean pressed = false;
+		while (NimbusKeybinds.openConfig().consumeClick()) {
+			pressed = true;
+		}
+		if (pressed && client.gui.screen() == null && client.level != null) {
+			client.setScreenAndShow(new NimbusConfigScreen(null));
+		}
+	}
+
+	/** Inside a cloud the vanilla fog closes in. */
+	public static void applyFog(FogData fog) {
+		float a = NimbusClouds.inCloudFog();
+		if (a > 0f) {
+			fog.environmentalStart = Mth.lerp(a, fog.environmentalStart, 0f);
+			fog.environmentalEnd = Mth.lerp(a, fog.environmentalEnd, FOG_VIEW);
+			fog.skyEnd = Mth.lerp(a, fog.skyEnd, FOG_VIEW);
+		}
+	}
+
+	/** Fog takes the cloud's colour; changes rgb in place. */
+	public static void applyFogColor(float[] rgb) {
+		float a = NimbusClouds.inCloudFog();
+		if (a > 0f) {
+			float[] c = NimbusClouds.inCloudFogColor();
+			for (int i = 0; i < 3; i++) rgb[i] = Mth.lerp(a, rgb[i], c[i]);
+		}
+	}
+
+	/** Screen tint: also shown with F1, and the one effect that always survives a shaderpack. Draw below all HUD. */
+	public static void drawInCloudTint(GuiGraphicsExtractor graphics) {
+		float a = NimbusClouds.inCloudFog();
+		if (a > 0f) {
+			float[] c = NimbusClouds.inCloudFogColor();
+			float opacity = a * (NimbusIrisCompat.isShaderPackInUse() ? 0.85f : 0.35f);
+			graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), ARGB.colorFromFloat(opacity, c[0], c[1], c[2]));
+		}
 	}
 }

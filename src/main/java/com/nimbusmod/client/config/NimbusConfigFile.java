@@ -4,7 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import com.nimbusmod.client.NimbusClient;
-import net.neoforged.fml.loading.FMLPaths;
+import com.nimbusmod.client.NimbusPlatform;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -20,7 +20,7 @@ public final class NimbusConfigFile {
 	public static final int PRESET_COUNT = 3;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("nimbus.json");
+	private static final Path FILE = NimbusPlatform.configDir.resolve("nimbus.json");
 
 	private static NimbusConfigFile instance;
 	private static long loadedStamp = Long.MIN_VALUE;
