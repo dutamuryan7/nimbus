@@ -43,7 +43,9 @@ void main() {
     vec3 local = Position;
     int mode = int(UV0.y + 0.5);
     if (mode > 0) {
-        float age = fract(GameTime - UV0.x) * 24000.0 / ANIM_TICKS;
+        // A start still ahead (Cloud Change spreads its cells out) wraps to just under a day: not begun yet.
+        float since = fract(GameTime - UV0.x);
+        float age = since > 0.5 ? 0.0 : since * 24000.0 / ANIM_TICKS;
         float k = mode == 1 ? cellScale(age) : (age >= 1.0 ? 0.0 : cellScale(1.0 - age));
         local -= Normal * 64.0 * (1.0 - k);
     }

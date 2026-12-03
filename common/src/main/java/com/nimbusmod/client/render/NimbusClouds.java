@@ -225,6 +225,9 @@ public final class NimbusClouds {
 		int glowPasses = config.outlineGlow ? Mth.clamp(Mth.ceil(config.outlineStrength), 1, 3) : 0;
 		Frustum frustum = viewFrustum(mc, view);
 		double cloudTicks = com.nimbusmod.client.NimbusPreview.cloudTicks(gameTime, partialTicks);
+		int previewSpeed = com.nimbusmod.client.NimbusPreview.active ? Math.max(1, com.nimbusmod.client.NimbusPreview.speed) : 1;
+		// Capped at a quarter day: cloud.vsh reads a start more than half a day ahead as long past.
+		morphStepTicks = config.cloudChange > 0f ? Math.clamp(Math.round(MORPH_TICKS / MORPH_STEPS / config.cloudChange / previewSpeed), 1L, 6000L) : 1L;
 		NimbusConfig.Layer first = config.layers[0];
 		for (int i = 0; i < config.layers.length; i++) {
 			NimbusConfig.Layer settings = config.layers[i];
@@ -616,6 +619,8 @@ public final class NimbusClouds {
 	private static final int ANIM_TICKS = 10;
 	/** Game tick of the frame being drawn (cell animation clock). */
 	private static long nowTick;
+	/** Game ticks one Cloud Change step lasts: the cells a step changes start at random points across it. */
+	private static long morphStepTicks = 1L;
 
 	/** A cell that is growing (mode 1) or shrinking (mode 2): its own box, scaled around its centre in cloud.vsh. */
 	private record Anim(int mode, float stamp, float cx, float cy, float cz) {
@@ -672,6 +677,8 @@ public final class NimbusClouds {
 		private long fieldStep = -1;
 		/** The next occupancy is a new sky (no cell animation). */
 		private boolean jump = true;
+		/** The next occupancy comes from a Cloud Change step: its cells start spread out, not all at once. */
+		private boolean stepChange;
 		/** Shaderpack path (see buildFaces). */
 		private @Nullable GpuBuffer faces;
 		private int faceQuads;
@@ -712,6 +719,7 @@ public final class NimbusClouds {
 					this.pendingField = null;
 					// A new scale/seed is a different sky: it just appears. A Cloud Change step animates.
 					this.jump = this.field == null || this.fieldScale != scale || this.fieldSeed != seed;
+					this.stepChange = !this.jump;
 					this.field = made[0];
 					this.sortedField = made[1];
 					this.fieldScale = scale;
@@ -732,10 +740,13 @@ public final class NimbusClouds {
 				if (before == null) {
 					java.util.Arrays.fill(this.changed, Long.MIN_VALUE / 2);
 				} else {
+					long spread = this.stepChange ? morphStepTicks : 1L;
 					for (int i = 0; i < this.filled.length; i++) {
-						if (before[i] != this.filled[i]) this.changed[i] = nowTick;
+						// The start can lie ahead: until then the shader keeps the cell as it was (see cloud.vsh).
+						if (before[i] != this.filled[i]) this.changed[i] = nowTick + Math.floorMod(mix(i, this.fieldStep), spread);
 					}
 				}
+				this.stepChange = false;
 				this.cutoff = NimbusCloudNoise.cutoff(this.sortedField, quantized / 100f);
 				this.filledCoverage = quantized;
 				this.generation++;
@@ -783,6 +794,14 @@ public final class NimbusClouds {
 				}
 			}
 			return tile;
+		}
+
+		/** Cheap per-cell, per-step hash, so each step picks other cells to go first. */
+		private static long mix(int cell, long step) {
+			long h = cell * 0x9E3779B97F4A7C15L + step * 0xC2B2AE3D27D4EB4FL;
+			h ^= h >>> 31;
+			h *= 0xBF58476D1CE4E5B9L;
+			return h ^ (h >>> 29);
 		}
 
 		/** Height of a filled cell: every cell is as tall as the layer is thick. */
