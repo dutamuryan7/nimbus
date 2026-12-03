@@ -1,0 +1,30 @@
+plugins {
+    id 'net.neoforged.moddev'
+}
+
+dependencies {
+    compileOnly files(rootProject.file('libs/iris-neoforge-1.11.4+mc26.2.jar'))
+}
+
+neoForge {
+    version = neo_version
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+processResources {
+    def expandProps = [
+        mod_id           : mod_id,
+        mod_name         : mod_name,
+        mod_version      : mod_version,
+        neo_version      : neo_version,
+        minecraft_version: minecraft_version,
+    ]
+    inputs.properties expandProps
+    filesMatching(['META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+}

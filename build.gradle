@@ -1,50 +1,24 @@
 plugins {
-    id 'java'
-    id 'net.neoforged.moddev' version '2.0.147'
+    id 'net.neoforged.moddev' version '2.0.147' apply false
+    id 'net.fabricmc.fabric-loom' version '1.17.21' apply false
 }
 
-version = "${mod_version}+${minecraft_version}-neoforge"
-group = mod_group
-base { archivesName = 'nimbus' }
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
-
-repositories {
-    mavenCentral()
-}
-
-dependencies {
-    // Iris API, soft dependency only: every call goes through NimbusIrisCompat,
-    // which checks ModList first so the classes are never resolved without Iris.
-    compileOnly files('libs/iris-neoforge-1.11.4+mc26.2.jar')
-    // Distant Horizons API (depth direction/range), soft dependency: only NimbusDhDepth, only with DH loaded.
-    compileOnly files('libs/DistantHorizons-3.3.3-26.2-fabric-neoforge.jar')
-}
-
-neoForge {
-    version = neo_version
-
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
-        }
+// Both loaders compile the shared code in common/ themselves (Minecraft names are the same on both since 26.1).
+subprojects {
+    apply plugin: 'java'
+    version = "${mod_version}+${minecraft_version}-${project.name}"
+    group = mod_group
+    base { archivesName = 'nimbus' }
+    java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+    sourceSets.main {
+        java.srcDir rootProject.file('common/src/main/java')
+        resources.srcDir rootProject.file('common/src/main/resources')
     }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
-}
-
-processResources {
-    def expandProps = [
-        mod_id           : mod_id,
-        mod_name         : mod_name,
-        mod_version      : mod_version,
-        neo_version      : neo_version,
-        minecraft_version: minecraft_version,
-    ]
-    inputs.properties expandProps
-    filesMatching(['META-INF/neoforge.mods.toml']) {
-        expand expandProps
+    repositories { mavenCentral() }
+    dependencies {
+        compileOnly files(rootProject.file('libs/DistantHorizons-3.3.3-26.2-fabric-neoforge.jar'))
     }
+    tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+    // Jars land in the root build/libs, like before the split.
+    tasks.named('jar') { destinationDirectory = rootProject.layout.buildDirectory.dir('libs') }
 }

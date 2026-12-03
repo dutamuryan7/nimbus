@@ -1,6 +1,7 @@
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        maven { url = 'https://maven.fabricmc.net' }
     }
 }
 
@@ -9,3 +10,4 @@ plugins {
 }
 
 rootProject.name = 'nimbus'
+include 'neoforge', 'fabric'
