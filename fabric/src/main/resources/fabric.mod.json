@@ -15,7 +15,7 @@
     "client": ["com.nimbusmod.fabric.NimbusFabric"],
     "modmenu": ["com.nimbusmod.fabric.NimbusModMenu"]
   },
-  "mixins": ["nimbus.mixins.json", "nimbus.fabric.mixins.json"],
+  "mixins": ["nimbus.mixins.json", "nimbus.fabric.mixins.json", "nimbus.vulkanmod.mixins.json"],
   "depends": {
     "fabricloader": ">=${fabric_loader_version}",
     "fabric-api": "*",
