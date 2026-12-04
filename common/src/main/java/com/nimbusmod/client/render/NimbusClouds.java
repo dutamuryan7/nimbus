@@ -166,6 +166,41 @@ public final class NimbusClouds {
 	private static @Nullable MappableRingBuffer overlayProjection;
 
 	/**
+	 * Blaze3D skips GL calls its state cache thinks are already done. Under a shaderpack, Distant Horizons 3.4
+	 * changes depth/cull/blend state behind that cache, so e.g. the body depth pass wrote nothing and the outline
+	 * shell showed over the whole cloud. Toggling each state through the cache ends with cache = real GL state.
+	 */
+	private static void syncGlState() {
+		boolean mask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
+		com.mojang.blaze3d.opengl.GlStateManager._depthMask(!mask);
+		com.mojang.blaze3d.opengl.GlStateManager._depthMask(mask);
+		int func = org.lwjgl.opengl.GL11.glGetInteger(org.lwjgl.opengl.GL11.GL_DEPTH_FUNC);
+		com.mojang.blaze3d.opengl.GlStateManager._depthFunc(func == org.lwjgl.opengl.GL11.GL_ALWAYS ? org.lwjgl.opengl.GL11.GL_NEVER : org.lwjgl.opengl.GL11.GL_ALWAYS);
+		com.mojang.blaze3d.opengl.GlStateManager._depthFunc(func);
+		if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_DEPTH_TEST)) {
+			com.mojang.blaze3d.opengl.GlStateManager._disableDepthTest();
+			com.mojang.blaze3d.opengl.GlStateManager._enableDepthTest();
+		} else {
+			com.mojang.blaze3d.opengl.GlStateManager._enableDepthTest();
+			com.mojang.blaze3d.opengl.GlStateManager._disableDepthTest();
+		}
+		if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE)) {
+			com.mojang.blaze3d.opengl.GlStateManager._disableCull();
+			com.mojang.blaze3d.opengl.GlStateManager._enableCull();
+		} else {
+			com.mojang.blaze3d.opengl.GlStateManager._enableCull();
+			com.mojang.blaze3d.opengl.GlStateManager._disableCull();
+		}
+		if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND)) {
+			com.mojang.blaze3d.opengl.GlStateManager._disableBlend(0);
+			com.mojang.blaze3d.opengl.GlStateManager._enableBlend(0);
+		} else {
+			com.mojang.blaze3d.opengl.GlStateManager._enableBlend(0);
+			com.mojang.blaze3d.opengl.GlStateManager._disableBlend(0);
+		}
+	}
+
+	/**
 	 * Shaderpack + Nimbus style: called right after the level is drawn (RenderLevelStageEvent.AfterLevel), when
 	 * Iris has already written its final image to the main target but the scene depth is still in the main
 	 * depth buffer (vanilla reversed depth; see toReverseZ). The clouds go on top with their own colours and
@@ -186,6 +221,7 @@ public final class NimbusClouds {
 		try (GpuBufferSlice.MappedView view = projection.map(false, true)) {
 			Std140Builder.intoBuffer(view.data()).putMat4f(p.projection());
 		}
+		syncGlState();
 		// Distant Horizons' far terrain isn't in the main depth buffer under a shaderpack: put it there first.
 		com.nimbusmod.client.compat.NimbusDhDepth.mergeInto(mc.gameRenderer.mainRenderTarget(), p.projection());
 		drawLayers(mc, mc.level, NimbusConfigFile.active(), p.skyColor(), p.status(), p.camera(), p.gameTime(), p.partialTicks(), p.view(),
@@ -731,7 +767,10 @@ public final class NimbusClouds {
 					this.pendingStep = step;
 					this.pendingField = CompletableFuture.supplyAsync(() -> {
 						float[] f = morphField(scale, seed, step);
-						return new float[][] {f, NimbusCloudNoise.sorted(f)};
+						float[] sorted = NimbusCloudNoise.sorted(f);
+						// Warm up the coverage pass here, so its first run on the render thread isn't cold (join hitch).
+						for (int w = 0; w < 20; w++) NimbusCloudNoise.occupancyByShare(f, sorted, w / 20f);
+						return new float[][] {f, sorted};
 					});
 				}
 				if (this.pendingField.isDone()) {

@@ -92,4 +92,20 @@ public final class NimbusPipelines {
 
 	private NimbusPipelines() {
 	}
+
+	/** Compiles every Nimbus pipeline now (see ShaderManagerMixin); a failure only means it compiles on first use. */
+	public static void precompile() {
+		java.util.List<RenderPipeline> all = new java.util.ArrayList<>();
+		for (Passes p : new Passes[] {LEVEL, OVERLAY}) {
+			all.addAll(java.util.List.of(p.bodyDepth(), p.body(), p.flat(), p.outlineDepth(), p.outline(), p.outlineGlow()));
+		}
+		all.add(DH_DEPTH);
+		for (RenderPipeline pipeline : all) {
+			try {
+				com.mojang.blaze3d.systems.RenderSystem.getDevice().precompilePipeline(pipeline);
+			} catch (RuntimeException e) {
+				com.nimbusmod.client.NimbusClient.LOGGER.warn("Nimbus: couldn't precompile {}: {}", pipeline.getLocation(), e.toString());
+			}
+		}
+	}
 }

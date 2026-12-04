@@ -7,7 +7,8 @@
   "ClientLevelAccessor",
   "CloudRendererMixin",
   "LevelRainMixin",
-  "LevelRendererCloudsMixin"
+  "LevelRendererCloudsMixin",
+  "ShaderManagerMixin"
  ],
  "injectors": {
   "defaultRequire": 1
