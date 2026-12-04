@@ -79,9 +79,9 @@ public final class NimbusDhDepth {
 	private static final boolean DH_LOADED = com.nimbusmod.client.NimbusPlatform.modLoaded.test("distanthorizons");
 	private static boolean listening, listenFailed;
 	/** No shaderpack: this frame's DH projection, planes and Minecraft projection, from DH's render event. */
-	private static @Nullable Matrix4f nativeDhProjection, nativeMcProjection;
-	private static float nativeNear, nativeFar;
-	private static long nativeFrame = -1;
+	static @Nullable Matrix4f nativeDhProjection, nativeMcProjection;
+	static float nativeNear, nativeFar;
+	static long nativeFrame = -1;
 
 	/**
 	 * No shaderpack: DH's own depth texture, before the clouds draw into target (the clouds target or the main one).
@@ -114,19 +114,7 @@ public final class NimbusDhDepth {
 		if (listening) return true;
 		if (listenFailed) return false;
 		try {
-			com.seibel.distanthorizons.api.DhApi.events.bind(com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent.class,
-					new com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent() {
-						@Override
-						public void beforeRender(
-								com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam<com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam> event) {
-							var param = event.value;
-							nativeDhProjection = com.seibel.distanthorizons.core.util.math.DhMat4f.createJomlMatrix(param.dhProjectionMatrix);
-							nativeMcProjection = com.seibel.distanthorizons.core.util.math.DhMat4f.createJomlMatrix(param.mcProjectionMatrix);
-							nativeNear = param.nearClipPlane;
-							nativeFar = param.farClipPlane;
-							nativeFrame = frame;
-						}
-					});
+			NimbusDhEvents.bind();
 			listening = true;
 		} catch (LinkageError | RuntimeException e) {
 			if (!loggedFail) {
