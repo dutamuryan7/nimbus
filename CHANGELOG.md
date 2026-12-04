@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.4
+
+**New**
+- Minecraft 26.1.2, for NeoForge and Fabric. Same features as the 26.2 version.
+- VulkanMod (Fabric, 26.1.2): Nimbus draws the clouds instead of VulkanMod's own. Turn on Vanilla Clouds to get VulkanMod's clouds back.
+
+**Known issues**
+- Distant Horizons with a small LOD distance and no shader pack: the clouds can stop at a straight line near the horizon. With a shader pack, or a large Distant Horizons LOD distance, the clouds look normal.
+
 ## 0.9.3
 
 **New**

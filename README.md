@@ -1,6 +1,6 @@
 # Nimbus
 
-Mod awan untuk Minecraft 26.2 (NeoForge), hanya di sisi client. Awan vanila diganti awan buatan Nimbus, dan hampir semuanya bisa diatur dari menu.
+Mod awan untuk Minecraft 26.2 dan 26.1.2 (NeoForge dan Fabric), hanya di sisi client. Awan vanila diganti awan buatan Nimbus, dan hampir semuanya bisa diatur dari menu.
 
 ## Isi
 
@@ -16,7 +16,7 @@ Tekan **N** untuk membuka menu. Tombolnya bisa diganti di Controls.
 
 ## Build
 
-Butuh Java 25. Taruh jar Iris dan Distant Horizons untuk 26.2 di folder `libs/` (hanya dipakai saat compile), lalu:
+Butuh Java 25. Branch `main` untuk 26.2, branch `mc-26.1.2` untuk 26.1.2. Taruh jar Iris, Distant Horizons dan Mod Menu untuk versi itu di folder `libs/` (hanya dipakai saat compile), lalu:
 
 ```
 ./gradlew build
