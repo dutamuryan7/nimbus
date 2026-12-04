@@ -1,0 +1,11 @@
+{
+ "required": false,
+ "package": "com.nimbusmod.fabric.mixin",
+ "compatibilityLevel": "JAVA_25",
+ "client": [
+  "VulkanModCloudsMixin"
+ ],
+ "injectors": {
+  "defaultRequire": 0
+ }
+}
