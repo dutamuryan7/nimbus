@@ -226,8 +226,7 @@ public final class NimbusClouds {
 		Frustum frustum = viewFrustum(mc, view);
 		double cloudTicks = com.nimbusmod.client.NimbusPreview.cloudTicks(gameTime, partialTicks);
 		int previewSpeed = com.nimbusmod.client.NimbusPreview.active ? Math.max(1, com.nimbusmod.client.NimbusPreview.speed) : 1;
-		// Capped at a quarter day: cloud.vsh reads a start more than half a day ahead as long past.
-		morphStepTicks = config.cloudChange > 0f ? Math.clamp(Math.round(MORPH_TICKS / MORPH_STEPS / config.cloudChange / previewSpeed), 1L, 6000L) : 1L;
+		morphStepTicks = config.cloudChange > 0f ? Math.max(1L, Math.round(MORPH_TICKS / MORPH_STEPS / config.cloudChange / previewSpeed)) : 1L;
 		NimbusConfig.Layer first = config.layers[0];
 		for (int i = 0; i < config.layers.length; i++) {
 			NimbusConfig.Layer settings = config.layers[i];
@@ -636,6 +635,8 @@ public final class NimbusClouds {
 		int outlineQuads;
 		/** Game tick when this tile's last cell animation ends (rebuild then, so the cell merges); 0 = none. */
 		long animEnd;
+		/** A Cloud Change cell in or next to this tile switched: rebuild. */
+		boolean dirty;
 
 		void close() {
 			if (this.body != null) {
@@ -660,6 +661,10 @@ public final class NimbusClouds {
 		private boolean[] filled;
 		/** Game tick a cell last appeared or disappeared (only coverage steps of the same pattern count). */
 		private final long[] changed = new long[PATTERN * PATTERN];
+		/** Where Cloud Change is taking the cells; the pending ones switch at switchAt (see applyDue). */
+		private boolean[] target;
+		private final long[] switchAt = new long[PATTERN * PATTERN];
+		private final it.unimi.dsi.fastutil.ints.IntArrayList pending = new it.unimi.dsi.fastutil.ints.IntArrayList();
 		/** Noise value above which a cell is filled at the current coverage. */
 		private float cutoff;
 		private int filledCoverage = -1;
@@ -733,26 +738,62 @@ public final class NimbusClouds {
 			// Coverage rounded to 1%: slowly rising rain doesn't rebuild the mesh every frame.
 			int quantized = Math.round(coverage * 100f);
 			if (quantized != this.filledCoverage) {
-				boolean[] before = this.jump ? null : this.filled;
-				this.jump = false;
-				this.filled = NimbusCloudNoise.occupancyByShare(this.field, this.sortedField, quantized / 100f);
-				// Same pattern, new coverage (rain): cells that flipped animate in or out. A new pattern just appears.
-				if (before == null) {
+				boolean[] next = NimbusCloudNoise.occupancyByShare(this.field, this.sortedField, quantized / 100f);
+				this.target = next;
+				this.pending.clear();
+				if (this.jump || this.filled == null) {
+					// A new pattern just appears.
+					this.filled = next.clone();
 					java.util.Arrays.fill(this.changed, Long.MIN_VALUE / 2);
-				} else {
-					long spread = this.stepChange ? morphStepTicks : 1L;
-					for (int i = 0; i < this.filled.length; i++) {
-						// The start can lie ahead: until then the shader keeps the cell as it was (see cloud.vsh).
-						if (before[i] != this.filled[i]) this.changed[i] = nowTick + Math.floorMod(mix(i, this.fieldStep), spread);
+					this.generation++;
+				} else if (this.stepChange) {
+					// Cloud Change: the sky keeps its shape and each changed cell switches at its own moment across
+					// the step (applyDue), so only its own tile is rebuilt and the switch and its animation line up.
+					for (int i = 0; i < next.length; i++) {
+						if (this.filled[i] != next[i]) {
+							this.switchAt[i] = nowTick + Math.floorMod(mix(i, this.fieldStep), morphStepTicks);
+							this.pending.add(i);
+						}
 					}
+				} else {
+					// Same pattern, new coverage (rain): cells that flipped animate in or out right away.
+					for (int i = 0; i < next.length; i++) {
+						if (this.filled[i] != next[i]) this.changed[i] = nowTick;
+					}
+					this.filled = next.clone();
+					this.generation++;
 				}
+				this.jump = false;
 				this.stepChange = false;
 				this.cutoff = NimbusCloudNoise.cutoff(this.sortedField, quantized / 100f);
 				this.filledCoverage = quantized;
-				this.generation++;
 				this.faceKey = null;
 			}
+			this.applyDue();
 			return true;
+		}
+
+		/** Cloud Change cells whose moment has come switch now; their tile and the tiles touching them rebuild. */
+		private void applyDue() {
+			boolean any = false;
+			for (int k = this.pending.size() - 1; k >= 0; k--) {
+				int i = this.pending.getInt(k);
+				if (this.switchAt[i] > nowTick) continue;
+				this.filled[i] = this.target[i];
+				this.changed[i] = nowTick;
+				int x = i % PATTERN, z = i / PATTERN;
+				// A neighbour's walls and outline depend on this cell too.
+				for (int dz = -1; dz <= 1; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						Tile t = this.tiles[Math.floorMod(x + dx, PATTERN) / TILE + Math.floorMod(z + dz, PATTERN) / TILE * TILES];
+						if (t != null) t.dirty = true;
+					}
+				}
+				this.pending.set(k, this.pending.getInt(this.pending.size() - 1));
+				this.pending.removeInt(this.pending.size() - 1);
+				any = true;
+			}
+			if (any) this.faceKey = null;
 		}
 
 		/**
@@ -766,11 +807,12 @@ public final class NimbusClouds {
 				tile = this.tiles[index] = new Tile();
 			}
 			boolean animDone = tile.animEnd != 0 && nowTick >= tile.animEnd;
-			if ((tile.generation == this.generation && !animDone) || System.nanoTime() > buildDeadline) {
+			if ((tile.generation == this.generation && !animDone && !tile.dirty) || System.nanoTime() > buildDeadline) {
 				return tile;
 			}
 			tile.close();
 			tile.animEnd = 0;
+			tile.dirty = false;
 			tile.generation = this.generation;
 			Style st = this.style;
 			try (ByteBufferBuilder bytes = new ByteBufferBuilder(64 * 1024)) {
