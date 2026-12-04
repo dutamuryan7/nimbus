@@ -73,7 +73,7 @@ public final class NimbusDhDepth {
 		} catch (LinkageError | RuntimeException e) {
 			return;
 		}
-		merge(main, id, dhInverse, near, far, projection, "Iris");
+		merge(main, id, dhInverse, near, far, false, projection, "Iris");
 	}
 
 	private static final boolean DH_LOADED = com.nimbusmod.client.NimbusPlatform.modLoaded.test("distanthorizons");
@@ -102,7 +102,8 @@ public final class NimbusDhDepth {
 		Matrix4f mc = nativeMcProjection;
 		// DH may hand over Minecraft's projection with forward depth; the clouds' buffer is reversed (26.2).
 		Matrix4f clouds = mc.m32() < 0f ? com.nimbusmod.client.render.NimbusClouds.toReverseZ(mc) : mc;
-		merge(target, id, new Matrix4f(nativeDhProjection).invert(), nativeNear, nativeFar, clouds, "Distant Horizons");
+		// Unprojected with DH's own matrix: its real near plane can differ from the event's (height-based override).
+		merge(target, id, new Matrix4f(nativeDhProjection).invert(), nativeNear, nativeFar, true, clouds, "Distant Horizons");
 	}
 
 	/** Frame counter the render event is stamped with (see mergeNative). */
@@ -137,7 +138,7 @@ public final class NimbusDhDepth {
 		return listening;
 	}
 
-	private static void merge(RenderTarget main, int id, Matrix4f dhInverse, float near, float far, Matrix4f projection, String source) {
+	private static void merge(RenderTarget main, int id, Matrix4f dhInverse, float near, float far, boolean exact, Matrix4f projection, String source) {
 		int mode;
 		try {
 			var proxy = com.seibel.distanthorizons.api.DhApi.Delayed.renderProxy;
@@ -164,7 +165,7 @@ public final class NimbusDhDepth {
 		GpuBuffer buffer = ubo.currentBuffer();
 		try (GpuBufferSlice.MappedView mapped = buffer.map(false, true)) {
 			Std140Builder.intoBuffer(mapped.data()).putMat4f(dhInverse).putMat4f(projection).putVec4(zeroToOne ? 1f : 0f, mode, w, h)
-					.putVec4(near, far, 0f, 0f);
+					.putVec4(near, far, exact ? 1f : 0f, 0f);
 		}
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Nimbus DH depth", main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
