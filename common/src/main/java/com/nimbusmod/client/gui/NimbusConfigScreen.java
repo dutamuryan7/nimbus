@@ -131,7 +131,7 @@ public class NimbusConfigScreen extends Screen {
 			}).style(i == category ? FlatButton.Style.SELECTED : FlatButton.Style.PLAIN).help(CATEGORIES[i], CATEGORY_HELP[i]));
 		}
 		addRenderableWidget(new FlatButton(catX + 6, py + ph - 26, CAT - 12, 18, Component.literal("Preview"),
-				b -> minecraft.gui.setScreen(new NimbusPreviewScreen(this)))
+				b -> minecraft.setScreen(new NimbusPreviewScreen(this)))
 				.icon("ico_preview", 12, 12)
 				.help("Preview", "Hides the menu so you can look around. You can change the time, rain and cloud speed there "
 						+ "without changing your world."));
@@ -422,7 +422,7 @@ public class NimbusConfigScreen extends Screen {
 			rgb = 0xFFFFFF;
 		}
 		FlatButton button = new FlatButton(0, 0, 60, 18, Component.literal(value),
-				b -> minecraft.gui.setScreen(new NimbusColorScreen(this, current.get(), hex -> {
+				b -> minecraft.setScreen(new NimbusColorScreen(this, current.get(), hex -> {
 					set.accept(hex);
 					NimbusConfigFile.save();
 				})));
@@ -530,6 +530,6 @@ public class NimbusConfigScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		minecraft.gui.setScreen(parent);
+		minecraft.setScreen(parent);
 	}
 }

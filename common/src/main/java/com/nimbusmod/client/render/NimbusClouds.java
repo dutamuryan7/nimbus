@@ -1,6 +1,5 @@
 package com.nimbusmod.client.render;
 
-import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
@@ -121,7 +120,7 @@ public final class NimbusClouds {
 		if (level.getBrightness(LightLayer.SKY, BlockPos.containing(camera.x, camera.y, camera.z)) == 0) {
 			return true;
 		}
-		Matrix4f view = RenderSystem.getModelViewMatrixCopy();
+		Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix());
 		if (shaderPack && config.shaderMode == NimbusConfig.ShaderMode.NIMBUS) {
 			// Drawn later, onto the finished image (renderOverlay) - the shaderpack would otherwise restyle them.
 			Matrix4f projection = NimbusIrisCompat.levelProjection();
@@ -132,8 +131,8 @@ public final class NimbusClouds {
 		}
 		if (!shaderPack) {
 			// Distant Horizons' far terrain isn't in the depth buffer the clouds test against: put it there first.
-			RenderTarget clouds = mc.levelRenderer.cloudsTarget();
-			com.nimbusmod.client.compat.NimbusDhDepth.mergeNative(clouds != null ? clouds : mc.gameRenderer.mainRenderTarget(),
+			RenderTarget clouds = mc.levelRenderer.getCloudsTarget();
+			com.nimbusmod.client.compat.NimbusDhDepth.mergeNative(clouds != null ? clouds : mc.getMainRenderTarget(),
 					com.nimbusmod.client.compat.NimbusDhDepth.frame);
 		}
 		com.nimbusmod.client.compat.NimbusDhDepth.frame++;
@@ -154,13 +153,8 @@ public final class NimbusClouds {
 	 * far swapped, the way vanilla's Projection builds it; x/y (fov, any jitter) untouched.
 	 */
 	public static Matrix4f toReverseZ(Matrix4f forward) {
-		float n = forward.m32() / (forward.m22() - 1f);
-		float f = forward.m32() / (forward.m22() + 1f);
-		boolean zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
-		Matrix4f r = new Matrix4f(forward);
-		r.m22((zeroToOne ? n : n + f) / (f - n));
-		r.m32((zeroToOne ? n * f : 2f * n * f) / (f - n));
-		return r;
+		// 26.1.2 has no reversed depth: the projection is used as it is.
+		return new Matrix4f(forward);
 	}
 
 	private static @Nullable MappableRingBuffer overlayProjection;
@@ -192,11 +186,11 @@ public final class NimbusClouds {
 			com.mojang.blaze3d.opengl.GlStateManager._disableCull();
 		}
 		if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_BLEND)) {
-			com.mojang.blaze3d.opengl.GlStateManager._disableBlend(0);
-			com.mojang.blaze3d.opengl.GlStateManager._enableBlend(0);
+			com.mojang.blaze3d.opengl.GlStateManager._disableBlend();
+			com.mojang.blaze3d.opengl.GlStateManager._enableBlend();
 		} else {
-			com.mojang.blaze3d.opengl.GlStateManager._enableBlend(0);
-			com.mojang.blaze3d.opengl.GlStateManager._disableBlend(0);
+			com.mojang.blaze3d.opengl.GlStateManager._enableBlend();
+			com.mojang.blaze3d.opengl.GlStateManager._disableBlend();
 		}
 	}
 
@@ -218,12 +212,12 @@ public final class NimbusClouds {
 					new Std140SizeCalculator().putMat4f().get());
 		}
 		GpuBuffer projection = overlayProjection.currentBuffer();
-		try (GpuBufferSlice.MappedView view = projection.map(false, true)) {
+		try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(projection, false, true)) {
 			Std140Builder.intoBuffer(view.data()).putMat4f(p.projection());
 		}
 		syncGlState();
 		// Distant Horizons' far terrain isn't in the main depth buffer under a shaderpack: put it there first.
-		com.nimbusmod.client.compat.NimbusDhDepth.mergeInto(mc.gameRenderer.mainRenderTarget(), p.projection());
+		com.nimbusmod.client.compat.NimbusDhDepth.mergeInto(mc.getMainRenderTarget(), p.projection());
 		drawLayers(mc, mc.level, NimbusConfigFile.active(), p.skyColor(), p.status(), p.camera(), p.gameTime(), p.partialTicks(), p.view(),
 				false, projection);
 		overlayProjection.rotate();
@@ -461,28 +455,29 @@ public final class NimbusClouds {
 					CLOUD_INFO_SIZE);
 		}
 		GpuBuffer info = layer.cloudInfo.currentBuffer();
-		try (GpuBufferSlice.MappedView view = info.map(false, true)) {
+		try (GpuBuffer.MappedView view = RenderSystem.getDevice().createCommandEncoder().mapBuffer(info, false, true)) {
 			Std140Builder.intoBuffer(view.data())
 					.putVec4(body[0], body[1], body[2], body[3])
 					.putVec3(tx, ty, tz)
 					.putVec3(size, height, size);
 		}
-		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
-		RenderTarget main = mc.gameRenderer.mainRenderTarget();
-		RenderTarget clouds = mc.levelRenderer.cloudsTarget();
+		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
+				.writeTransform(RenderSystem.getModelViewMatrix(), new org.joml.Vector4f(1f, 1f, 1f, 1f), new org.joml.Vector3f(), new Matrix4f());
+		RenderTarget main = mc.getMainRenderTarget();
+		RenderTarget clouds = mc.levelRenderer.getCloudsTarget();
 		GpuTextureView color = clouds != null ? clouds.getColorTextureView() : main.getColorTextureView();
 		GpuTextureView depth = clouds != null ? clouds.getDepthTextureView() : main.getDepthTextureView();
-		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS);
 		GpuBuffer indexBuffer = indices.getBuffer(6 * layer.faceQuads);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-				.createRenderPass(() -> "Nimbus clouds (shaderpack)", color, Optional.empty(), depth, OptionalDouble.empty())) {
+				.createRenderPass(() -> "Nimbus clouds (shaderpack)", color, java.util.OptionalInt.empty(), depth, OptionalDouble.empty())) {
 			pass.setPipeline(fancy ? RenderPipelines.CLOUDS : RenderPipelines.FLAT_CLOUDS);
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
 			pass.setIndexBuffer(indexBuffer, indices.type());
 			pass.setUniform("CloudInfo", info);
 			pass.setUniform("CloudFaces", faces);
-			pass.drawIndexed(6 * layer.faceQuads, 1, 0, 0, 0);
+			pass.drawIndexed(0, 0, 6 * layer.faceQuads, 1);
 		}
 		layer.cloudInfo.rotate();
 	}
@@ -493,12 +488,12 @@ public final class NimbusClouds {
 	 */
 	private static void draw(Minecraft mc, List<Tile> tiles, List<GpuBufferSlice> bodyAt, List<GpuBufferSlice> outlineAt, boolean fancy,
 			int glowPasses, NimbusPipelines.Passes passes, @Nullable GpuBuffer projection) {
-		RenderTarget main = mc.gameRenderer.mainRenderTarget();
+		RenderTarget main = mc.getMainRenderTarget();
 		// The overlay draws after the level's frame graph is done: only the main target is still valid then.
-		RenderTarget clouds = projection == null ? mc.levelRenderer.cloudsTarget() : null;
+		RenderTarget clouds = projection == null ? mc.levelRenderer.getCloudsTarget() : null;
 		GpuTextureView color = clouds != null ? clouds.getColorTextureView() : main.getColorTextureView();
 		GpuTextureView depth = clouds != null ? clouds.getDepthTextureView() : main.getDepthTextureView();
-		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS);
 		int maxQuads = 0;
 		for (Tile tile : tiles) {
 			maxQuads = Math.max(maxQuads, Math.max(tile.bodyQuads, tile.outlineQuads));
@@ -508,7 +503,7 @@ public final class NimbusClouds {
 		}
 		GpuBuffer indexBuffer = indices.getBuffer(6 * maxQuads);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-				.createRenderPass(() -> "Nimbus clouds", color, Optional.empty(), depth, OptionalDouble.empty())) {
+				.createRenderPass(() -> "Nimbus clouds", color, java.util.OptionalInt.empty(), depth, OptionalDouble.empty())) {
 			if (fancy) {
 				// Body depth, outline, then body colour: the outline goes onto what was there before this layer
 				// (sky, nearer layers), not onto its own clouds behind it, so it is equally bright everywhere;
@@ -554,8 +549,8 @@ public final class NimbusClouds {
 				continue;
 			}
 			pass.setUniform("DynamicTransforms", at.get(i));
-			pass.setVertexBuffer(0, buffer.slice());
-			pass.drawIndexed(6 * quads, 1, 0, 0, 0);
+			pass.setVertexBuffer(0, buffer);
+			pass.drawIndexed(0, 0, 6 * quads, 1);
 		}
 	}
 
@@ -870,7 +865,7 @@ public final class NimbusClouds {
 			tile.generation = this.generation;
 			Style st = this.style;
 			try (ByteBufferBuilder bytes = new ByteBufferBuilder(64 * 1024)) {
-				BufferBuilder body = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
+				BufferBuilder body = new BufferBuilder(bytes, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
 				this.buildBody(body, st, tx * TILE, tz * TILE, tile);
 				try (MeshData mesh = body.build()) {
 					if (mesh != null) {
@@ -879,7 +874,7 @@ public final class NimbusClouds {
 					}
 				}
 				if (st.outline()) {
-					BufferBuilder shell = new BufferBuilder(bytes, PrimitiveTopology.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
+					BufferBuilder shell = new BufferBuilder(bytes, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL);
 					this.buildOutline(shell, st, tx * TILE, tz * TILE);
 					try (MeshData mesh = shell.build()) {
 						if (mesh != null) {

@@ -38,7 +38,7 @@ public final class NimbusClient {
 		while (NimbusKeybinds.openConfig().consumeClick()) {
 			pressed = true;
 		}
-		if (pressed && client.gui.screen() == null && client.level != null) {
+		if (pressed && client.screen == null && client.level != null) {
 			client.setScreenAndShow(new NimbusConfigScreen(null));
 		}
 	}

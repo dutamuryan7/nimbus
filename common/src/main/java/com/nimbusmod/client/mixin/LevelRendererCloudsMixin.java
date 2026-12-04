@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 /** Keep the cloud pass even when clouds are OFF (option or shaderpack), so Nimbus can still draw. */
 @Mixin(LevelRenderer.class)
 public class LevelRendererCloudsMixin {
-	@ModifyVariable(method = "render", at = @At("STORE"), ordinal = 0)
+	@ModifyVariable(method = "renderLevel", at = @At("STORE"), ordinal = 0)
 	private CloudStatus nimbus$keepCloudPass(CloudStatus status) {
 		if (status != CloudStatus.OFF) {
 			return status;

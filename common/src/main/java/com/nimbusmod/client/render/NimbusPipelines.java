@@ -1,7 +1,5 @@
 package com.nimbusmod.client.render;
 
-import com.mojang.blaze3d.PrimitiveTopology;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.pipeline.ColorTargetState;
@@ -9,7 +7,8 @@ import com.mojang.blaze3d.pipeline.DepthStencilState;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.CompareOp;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.minecraft.client.renderer.BindGroupLayouts;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
@@ -22,11 +21,10 @@ import java.util.Optional;
  * depth and the body colour (see NimbusClouds#draw); its own depth pass,
  * then colour normally or added onto the sky (glow).</li>
  * </ul>
- * Depth in 26.2 is reversed (greater = nearer), except the shaderpack overlay set, see OVERLAY.
+ * Depth in 26.1.2 is forward (smaller = nearer) everywhere.
  */
 public final class NimbusPipelines {
-	private static final ColorTargetState NO_COLOR = new ColorTargetState(Optional.empty(), com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
-			ColorTargetState.WRITE_NONE);
+	private static final ColorTargetState NO_COLOR = new ColorTargetState(Optional.empty(), ColorTargetState.WRITE_NONE);
 
 	/** One full set of passes; see Passes#create. */
 	public record Passes(RenderPipeline bodyDepth, RenderPipeline body, RenderPipeline flat, RenderPipeline outlineDepth,
@@ -58,23 +56,20 @@ public final class NimbusPipelines {
 	}
 
 	private static RenderPipeline.Builder base(String name) {
-		return RenderPipeline.builder()
+		return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET, RenderPipelines.MATRICES_PROJECTION_SNIPPET)
 				.withLocation(Identifier.fromNamespaceAndPath("nimbus", "pipeline/" + name))
-				.withBindGroupLayout(BindGroupLayouts.GLOBALS)
-				.withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
 				.withVertexShader(Identifier.fromNamespaceAndPath("nimbus", "core/cloud"))
 				.withFragmentShader(Identifier.fromNamespaceAndPath("nimbus", "core/cloud"))
-				.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL)
-				.withPrimitiveTopology(PrimitiveTopology.QUADS);
+				.withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR_NORMAL, VertexFormat.Mode.QUADS);
 	}
 
 	/** Normal drawing, inside the level pass (26.2 reversed depth). */
-	public static final Passes LEVEL = Passes.create("", false);
+	public static final Passes LEVEL = Passes.create("", true);
 	/**
 	 * Shaderpack overlay: drawn after Iris' final pass onto the finished image, against the scene depth
 	 * Iris left in the main depth buffer - that is vanilla's reversed depth again by then.
 	 */
-	public static final Passes OVERLAY = Passes.create("_overlay", false);
+	public static final Passes OVERLAY = Passes.create("_overlay", true);
 
 	/**
 	 * Shaderpack + Distant Horizons: copies DH's far terrain depth into the main depth buffer before the overlay
@@ -84,10 +79,10 @@ public final class NimbusPipelines {
 			.withLocation(Identifier.fromNamespaceAndPath("nimbus", "pipeline/dh_depth"))
 			.withVertexShader("core/screenquad")
 			.withFragmentShader(Identifier.fromNamespaceAndPath("nimbus", "core/dh_depth"))
-			.withBindGroupLayout(BindGroupLayout.builder().withSampler("DhDepth").withUniform("NimbusDh", UniformType.UNIFORM_BUFFER).build())
+			.withSampler("DhDepth").withUniform("NimbusDh", UniformType.UNIFORM_BUFFER)
 			.withColorTargetState(NO_COLOR)
-			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true))
-			.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+			.withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true))
+			.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
 			.build();
 
 	private NimbusPipelines() {

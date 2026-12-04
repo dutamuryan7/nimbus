@@ -1,6 +1,6 @@
 package com.nimbusmod.client.compat;
 
-import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
@@ -149,18 +149,18 @@ public final class NimbusDhDepth {
 			ubo = new MappableRingBuffer(() -> "Nimbus DH depth", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE,
 					new Std140SizeCalculator().putMat4f().putMat4f().putVec4().putVec4().get());
 		}
-		boolean zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
+		boolean zeroToOne = RenderSystem.getDevice().isZZeroToOne();
 		GpuBuffer buffer = ubo.currentBuffer();
-		try (GpuBufferSlice.MappedView mapped = buffer.map(false, true)) {
+		try (GpuBuffer.MappedView mapped = RenderSystem.getDevice().createCommandEncoder().mapBuffer(buffer, false, true)) {
 			Std140Builder.intoBuffer(mapped.data()).putMat4f(dhInverse).putMat4f(projection).putVec4(zeroToOne ? 1f : 0f, mode, w, h)
 					.putVec4(near, far, exact ? 1f : 0f, 0f);
 		}
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-				.createRenderPass(() -> "Nimbus DH depth", main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
+				.createRenderPass(() -> "Nimbus DH depth", main.getColorTextureView(), java.util.OptionalInt.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
 			pass.setPipeline(NimbusPipelines.DH_DEPTH);
 			pass.bindTexture("DhDepth", view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
 			pass.setUniform("NimbusDh", buffer);
-			pass.draw(3, 1, 0, 0);
+			pass.draw(0, 3);
 		}
 		ubo.rotate();
 		if (!loggedOk) {
@@ -173,7 +173,7 @@ public final class NimbusDhDepth {
 	/** Iris' or DH's texture lent to a render pass: never deleted from here (its owner does that). */
 	private static final class Borrowed extends GlTexture {
 		Borrowed(int id, int width, int height) {
-			super(GpuTexture.USAGE_TEXTURE_BINDING, "DH depth", GpuFormat.D32_FLOAT, width, height, 1, 1, id, null);
+			super(GpuTexture.USAGE_TEXTURE_BINDING, "DH depth", TextureFormat.DEPTH32, width, height, 1, 1, id);
 		}
 
 		@Override

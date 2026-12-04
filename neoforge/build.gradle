@@ -3,7 +3,7 @@ plugins {
 }
 
 dependencies {
-    compileOnly files(rootProject.file('libs/iris-neoforge-1.11.4+mc26.2.jar'))
+    compileOnly files(rootProject.file('libs/iris-neoforge-1.11.4+mc26.1.2.jar'))
 }
 
 neoForge {

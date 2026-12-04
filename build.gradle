@@ -16,7 +16,7 @@ subprojects {
     }
     repositories { mavenCentral() }
     dependencies {
-        compileOnly files(rootProject.file('libs/DistantHorizons-3.3.3-26.2-fabric-neoforge.jar'))
+        compileOnly files(rootProject.file('libs/DistantHorizons-3.4.0-26.1.2-fabric-neoforge.jar'))
     }
     tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
     // Jars land in the root build/libs, like before the split.

@@ -61,10 +61,10 @@ class NimbusColorScreen extends Screen {
 		this.addRenderableWidget(this.hex);
 		this.addRenderableWidget(new FlatButton(x, y + 108, 98, 18, Component.literal("Done"), btn -> {
 			this.onDone.accept(this.hexString());
-			this.minecraft.gui.setScreen(this.parent);
+			this.minecraft.setScreen(this.parent);
 		}).style(FlatButton.Style.SELECTED));
 		this.addRenderableWidget(new FlatButton(x + 102, y + 108, 98, 18, Component.literal("Cancel"),
-				btn -> this.minecraft.gui.setScreen(this.parent)));
+				btn -> this.minecraft.setScreen(this.parent)));
 	}
 
 	private NimbusSlider slider(String label, int value, IntConsumer set) {
@@ -102,7 +102,7 @@ class NimbusColorScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(this.parent);
+		this.minecraft.setScreen(this.parent);
 	}
 
 	private static int parse(String hex) {

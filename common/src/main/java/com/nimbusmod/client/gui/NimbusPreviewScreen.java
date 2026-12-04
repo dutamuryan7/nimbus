@@ -38,8 +38,8 @@ class NimbusPreviewScreen extends Screen {
 			NimbusPreview.speed = 1;
 		}
 		NimbusPreview.active = true;
-		this.hidHud = !mc.gui.hud.isHidden();
-		if (this.hidHud) mc.gui.hud.toggle();
+		this.hidHud = !mc.options.hideGui;
+		if (this.hidHud) mc.options.hideGui = true;
 	}
 
 	@Override
@@ -106,7 +106,7 @@ class NimbusPreviewScreen extends Screen {
 	@Override
 	public boolean keyPressed(KeyEvent event) {
 		if (NimbusKeybinds.openConfig().matches(event)) {
-			minecraft.gui.setScreen(null);
+			minecraft.setScreen(null);
 			return true;
 		}
 		return super.keyPressed(event);
@@ -139,11 +139,11 @@ class NimbusPreviewScreen extends Screen {
 			player.yRotO = yRot;
 			player.xRotO = xRot;
 		}
-		if (hidHud && minecraft.gui.hud.isHidden()) minecraft.gui.hud.toggle();
+		if (hidHud) minecraft.options.hideGui = false;
 	}
 
 	@Override
 	public void onClose() {
-		minecraft.gui.setScreen(parent);
+		minecraft.setScreen(parent);
 	}
 }
