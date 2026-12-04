@@ -130,6 +130,13 @@ public final class NimbusClouds {
 				return true;
 			}
 		}
+		if (!shaderPack) {
+			// Distant Horizons' far terrain isn't in the depth buffer the clouds test against: put it there first.
+			RenderTarget clouds = mc.levelRenderer.cloudsTarget();
+			com.nimbusmod.client.compat.NimbusDhDepth.mergeNative(clouds != null ? clouds : mc.gameRenderer.mainRenderTarget(),
+					com.nimbusmod.client.compat.NimbusDhDepth.frame);
+		}
+		com.nimbusmod.client.compat.NimbusDhDepth.frame++;
 		drawLayers(mc, level, config, skyColor, status, camera, gameTime, partialTicks, view, shaderPack, null);
 		return true;
 	}
@@ -146,7 +153,7 @@ public final class NimbusClouds {
 	 * vanilla's reversed depth (sky = 0, nearer = greater). Same projection with near and
 	 * far swapped, the way vanilla's Projection builds it; x/y (fov, any jitter) untouched.
 	 */
-	private static Matrix4f toReverseZ(Matrix4f forward) {
+	public static Matrix4f toReverseZ(Matrix4f forward) {
 		float n = forward.m32() / (forward.m22() - 1f);
 		float f = forward.m32() / (forward.m22() + 1f);
 		boolean zeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
@@ -467,23 +474,31 @@ public final class NimbusClouds {
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Nimbus clouds", color, Optional.empty(), depth, OptionalDouble.empty())) {
 			if (fancy) {
+				// Body depth, outline, then body colour: the outline goes onto what was there before this layer
+				// (sky, nearer layers), not onto its own clouds behind it, so it is equally bright everywhere;
+				// the body depth still hides the shell walls behind the clouds, and no body colours over a line.
 				drawTiles(pass, passes.bodyDepth(), tiles, false, bodyAt, projection, indexBuffer, indices);
+				drawOutline(pass, passes, tiles, outlineAt, glowPasses, projection, indexBuffer, indices);
 				drawTiles(pass, passes.body(), tiles, false, bodyAt, projection, indexBuffer, indices);
 			} else {
 				drawTiles(pass, passes.flat(), tiles, false, bodyAt, projection, indexBuffer, indices);
+				drawOutline(pass, passes, tiles, outlineAt, glowPasses, projection, indexBuffer, indices);
 			}
-			if (!outlineAt.isEmpty()) {
-				// Depth first (also from the inside), so where two shell walls overlap only the front one
-				// is coloured - without it a translucent or glowing line thickens at the corners.
-				drawTiles(pass, passes.outlineDepth(), tiles, true, outlineAt, projection, indexBuffer, indices);
-				if (glowPasses > 0) {
-					for (int i = 0; i < glowPasses; i++) {
-						drawTiles(pass, passes.outlineGlow(), tiles, true, outlineAt, projection, indexBuffer, indices);
-					}
-				} else {
-					drawTiles(pass, passes.outline(), tiles, true, outlineAt, projection, indexBuffer, indices);
-				}
+		}
+	}
+
+	private static void drawOutline(RenderPass pass, NimbusPipelines.Passes passes, List<Tile> tiles, List<GpuBufferSlice> outlineAt, int glowPasses,
+			@Nullable GpuBuffer projection, GpuBuffer indexBuffer, RenderSystem.AutoStorageIndexBuffer indices) {
+		if (outlineAt.isEmpty()) return;
+		// Depth first (also from the inside), so where two shell walls overlap only the front one
+		// is coloured - without it a translucent or glowing line thickens at the corners.
+		drawTiles(pass, passes.outlineDepth(), tiles, true, outlineAt, projection, indexBuffer, indices);
+		if (glowPasses > 0) {
+			for (int i = 0; i < glowPasses; i++) {
+				drawTiles(pass, passes.outlineGlow(), tiles, true, outlineAt, projection, indexBuffer, indices);
 			}
+		} else {
+			drawTiles(pass, passes.outline(), tiles, true, outlineAt, projection, indexBuffer, indices);
 		}
 	}
 

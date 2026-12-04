@@ -22,11 +22,11 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 /**
- * Shaderpack + Distant Horizons: Iris keeps DH's far terrain depth in a texture of its own, so the main depth
- * buffer the Nimbus overlay tests against still says "sky" where a far mountain is, and the clouds were drawn
- * over it. Before the overlay clouds, this copies that depth into the main depth buffer (converted to the
- * overlay's projection; only where it is nearer), so the clouds hide behind far terrain like near terrain.
- * Touches Iris internals: every failure just skips the merge (clouds as before).
+ * Distant Horizons keeps its far terrain depth in a texture of its own (Iris' under a shaderpack, DH's own
+ * without one), so the depth buffer the clouds test against still says "sky" where a far mountain is, and the
+ * clouds were drawn over it. Before the clouds, this copies that depth into the clouds' depth buffer (converted
+ * to the clouds' projection; only where it is nearer), so they hide behind far terrain like near terrain.
+ * Touches Iris and DH internals: every failure just skips the merge (clouds as before).
  */
 public final class NimbusDhDepth {
 	private static @Nullable MappableRingBuffer ubo;
@@ -57,6 +57,7 @@ public final class NimbusDhDepth {
 	}
 
 	/**
+	 * Shaderpack overlay.
 	 * @param main       main render target (Iris' final image + scene depth, vanilla reversed depth)
 	 * @param projection the overlay clouds' projection (reversed depth, see NimbusClouds#toReverseZ)
 	 */
@@ -65,11 +66,80 @@ public final class NimbusDhDepth {
 		if (id < 0 || main.getDepthTextureView() == null) return;
 		Matrix4f dhInverse;
 		float near, far;
-		int mode;
 		try {
 			dhInverse = net.irisshaders.iris.compat.dh.DHCompat.getProjection().invert();
 			near = net.irisshaders.iris.compat.dh.DHCompat.getNearPlane();
 			far = net.irisshaders.iris.compat.dh.DHCompat.getFarPlane();
+		} catch (LinkageError | RuntimeException e) {
+			return;
+		}
+		merge(main, id, dhInverse, near, far, projection, "Iris");
+	}
+
+	private static final boolean DH_LOADED = com.nimbusmod.client.NimbusPlatform.modLoaded.test("distanthorizons");
+	private static boolean listening, listenFailed;
+	/** No shaderpack: this frame's DH projection, planes and Minecraft projection, from DH's render event. */
+	private static @Nullable Matrix4f nativeDhProjection, nativeMcProjection;
+	private static float nativeNear, nativeFar;
+	private static long nativeFrame = -1;
+
+	/**
+	 * No shaderpack: DH's own depth texture, before the clouds draw into target (the clouds target or the main one).
+	 * Only when DH drew this frame (its render event fired since the last call).
+	 */
+	public static void mergeNative(RenderTarget target, long frame) {
+		if (!DH_LOADED || !listen() || nativeDhProjection == null || nativeFrame != frame) return;
+		if (target.getDepthTextureView() == null) return;
+		int id;
+		try {
+			var result = com.seibel.distanthorizons.api.DhApi.Delayed.renderProxy.getDhDepthTextureGlId();
+			if (!result.success || result.payload == null) return;
+			id = result.payload;
+		} catch (LinkageError | RuntimeException e) {
+			return;
+		}
+		if (id <= 0) return;
+		Matrix4f mc = nativeMcProjection;
+		// DH may hand over Minecraft's projection with forward depth; the clouds' buffer is reversed (26.2).
+		Matrix4f clouds = mc.m32() < 0f ? com.nimbusmod.client.render.NimbusClouds.toReverseZ(mc) : mc;
+		merge(target, id, new Matrix4f(nativeDhProjection).invert(), nativeNear, nativeFar, clouds, "Distant Horizons");
+	}
+
+	/** Frame counter the render event is stamped with (see mergeNative). */
+	public static long frame;
+
+	/** Binds DH's before-render event once; false if DH's API isn't there. */
+	private static boolean listen() {
+		if (listening) return true;
+		if (listenFailed) return false;
+		try {
+			com.seibel.distanthorizons.api.DhApi.events.bind(com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent.class,
+					new com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent() {
+						@Override
+						public void beforeRender(
+								com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam<com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam> event) {
+							var param = event.value;
+							nativeDhProjection = com.seibel.distanthorizons.core.util.math.DhMat4f.createJomlMatrix(param.dhProjectionMatrix);
+							nativeMcProjection = com.seibel.distanthorizons.core.util.math.DhMat4f.createJomlMatrix(param.mcProjectionMatrix);
+							nativeNear = param.nearClipPlane;
+							nativeFar = param.farClipPlane;
+							nativeFrame = frame;
+						}
+					});
+			listening = true;
+		} catch (LinkageError | RuntimeException e) {
+			if (!loggedFail) {
+				loggedFail = true;
+				NimbusClient.LOGGER.warn("Nimbus: can't listen to Distant Horizons rendering ({}); clouds may show over far terrain", e.toString());
+			}
+			listenFailed = true;
+		}
+		return listening;
+	}
+
+	private static void merge(RenderTarget main, int id, Matrix4f dhInverse, float near, float far, Matrix4f projection, String source) {
+		int mode;
+		try {
 			var proxy = com.seibel.distanthorizons.api.DhApi.Delayed.renderProxy;
 			boolean reverse = proxy.getDepthDirection() == com.seibel.distanthorizons.api.enums.config.EDhApiDepthDirection.REVERSE_Z;
 			boolean zeroToOne = proxy.getDepthRange() == com.seibel.distanthorizons.api.enums.config.EDhApiDepthRange.ZERO_TO_POS_ONE;
@@ -106,15 +176,15 @@ public final class NimbusDhDepth {
 		ubo.rotate();
 		if (!loggedOk) {
 			loggedOk = true;
-			NimbusClient.LOGGER.info("Nimbus: Distant Horizons depth merged under the clouds (Iris texture {}, depth mode {}, near {}, far {})", id,
-					mode, near, far);
+			NimbusClient.LOGGER.info("Nimbus: Distant Horizons depth merged under the clouds ({} texture {}, depth mode {}, near {}, far {})", source,
+					id, mode, near, far);
 		}
 	}
 
-	/** Iris' texture lent to a render pass: never deleted from here (Iris owns it). */
+	/** Iris' or DH's texture lent to a render pass: never deleted from here (its owner does that). */
 	private static final class Borrowed extends GlTexture {
 		Borrowed(int id, int width, int height) {
-			super(GpuTexture.USAGE_TEXTURE_BINDING, "Iris DH depth", GpuFormat.D32_FLOAT, width, height, 1, 1, id, null);
+			super(GpuTexture.USAGE_TEXTURE_BINDING, "DH depth", GpuFormat.D32_FLOAT, width, height, 1, 1, id, null);
 		}
 
 		@Override

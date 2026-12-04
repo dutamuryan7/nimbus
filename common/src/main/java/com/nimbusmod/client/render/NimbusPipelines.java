@@ -18,7 +18,8 @@ import java.util.Optional;
  * Nimbus' own shader (nimbus:core/cloud). Passes:
  * <ul>
  * <li>body depth, then colour only on the depth just written, so only the front surface of a translucent cloud shows;</li>
- * <li>outline shell built inside-out, so back-face culling drops the side facing the camera; its own depth pass,
+ * <li>outline shell built inside-out, so back-face culling drops the side facing the camera; drawn between the body
+ * depth and the body colour (see NimbusClouds#draw); its own depth pass,
  * then colour normally or added onto the sky (glow).</li>
  * </ul>
  * Depth in 26.2 is reversed (greater = nearer), except the shaderpack overlay set, see OVERLAY.
